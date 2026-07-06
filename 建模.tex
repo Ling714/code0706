@@ -1,0 +1,614 @@
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+\usepackage{amsmath,amssymb,bm}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+
+\title{雷达测水位模型推导}
+\author{}
+\date{}
+
+\begin{document}
+	
+	\maketitle
+	
+	\section{从点目标雷达方程出发}
+	
+	单基地雷达对点目标的接收功率为：
+	\begin{equation}
+		P_r
+		=
+		\frac{
+			P_t G_t G_r \lambda^2 \sigma
+		}{
+			(4\pi)^3 R^4 L
+		}
+	\end{equation}
+	其中，$P_t$ 为发射功率；$G_t$、$G_r$ 为发射和接收天线增益；
+	$\lambda$ 为波长；$\sigma$ 为目标雷达散射截面积；
+	$R$ 为目标斜距；$L$ 为系统损耗。
+	
+	收发共用同一天线，可以近似认为 $G_t=G_r=G$。那么：
+	\begin{equation}
+		P_r
+		=
+		\frac{
+			P_t G^2 \lambda^2 \sigma
+		}{
+			(4\pi)^3 R^4 L
+		}
+	\end{equation}
+	
+	把与距离和角度无关的系统常数合并成：
+	\begin{equation}
+		C_0
+		=
+		\frac{
+			P_t \lambda^2
+		}{
+			(4\pi)^3 L
+		}
+	\end{equation}
+	
+	则：
+	\begin{equation}
+		P_r
+		=
+		C_0
+		\frac{
+			G^2 \sigma
+		}{
+			R^4
+		}
+	\end{equation}
+	
+	\section{从点目标扩展到水面面目标}
+	
+	对于面目标，一个距离单元内的等效雷达散射截面积可以写成：
+	\begin{equation}
+		\sigma
+		=
+		\sigma^0(\psi) A_{\mathrm{res}}
+	\end{equation}
+	其中，$\sigma^0(\psi)$ 为水面的归一化后向散射系数；
+	$\psi$ 为擦地角；$A_{\mathrm{res}}$ 为距离单元对应的水面照射面积。
+	
+	代入雷达方程，得水面回波功率模型的基本形式：
+	\begin{equation}
+		P_r(R)
+		=
+		C_0
+		\frac{
+			G^2(\theta)\sigma^0(\psi)A_{\mathrm{res}}(R,h)
+		}{
+			R^4
+		}
+	\end{equation}
+	
+	\section{建立几何关系}
+	
+	假设水面是水平水面，雷达相位中心到水面的垂直高度为 $h$。
+	对某个斜距 $R$，对应的水平距离为：
+	\begin{equation}
+		x
+		=
+		\sqrt{R^2-h^2}
+	\end{equation}
+	
+	擦地角 $\psi$ 是雷达视线与水平水面的夹角，因此：
+	\begin{equation}
+		\sin\psi
+		=
+		\frac{h}{R}
+	\end{equation}
+	
+	所以，给定一个高度后，每个距离单元 $R_i$ 对应的擦地角为：
+	\begin{equation}
+		\psi_i(h)
+		=
+		\arcsin\left(\frac{h}{R_i}\right)
+	\end{equation}
+	
+	注意，$h$ 的搜索范围为 $0<h<\min_i R_i$。
+	
+	\section{天线方向图项}
+	
+	假设雷达天线俯仰角，也就是波束中心相对于水平面的下视角为 $\theta_0$。
+	第 $i$ 个距离单元，其对应的视线下视角近似就是擦地角 $\psi_i(h)$。
+	那么该距离单元相对于天线波束中心的偏角为：
+	\begin{equation}
+		\delta_i(h)
+		=
+		\psi_i(h)-\theta_0
+	\end{equation}
+	
+	如果用高斯函数近似天线俯仰方向图：
+	\begin{equation}
+		G(\delta)
+		=
+		\exp\left(
+		-\frac{\delta^2}{2\sigma_\theta^2}
+		\right)
+	\end{equation}
+	其中，$\sigma_\theta$ 为天线波束宽度。
+	
+	则双程天线增益为：
+	\begin{equation}
+		G^2(\delta)
+		=
+		\exp\left(
+		-\frac{\delta^2}{\sigma_\theta^2}
+		\right)
+	\end{equation}
+	
+	因此：
+	\begin{equation}
+		G_i^2(h)
+		=
+		\exp\left[
+		-\frac{
+			\left(\psi_i(h)-\theta_0\right)^2
+		}{
+			\sigma_\theta^2
+		}
+		\right]
+	\end{equation}
+	
+	\section{水面散射模型}
+	
+	水面散射模型为：
+	\begin{equation}
+		\sigma^0(\psi)
+		=
+		A\sin^B(\psi)
+	\end{equation}
+	其中，$A$ 为散射强度系数，$B$ 为擦地角指数。
+	
+	代入 $\psi_i(h)$ 得：
+	\begin{equation}
+		\sigma^0\left(\psi_i(h)\right)
+		=
+		A\sin^B\left(\psi_i(h)\right)
+	\end{equation}
+	
+	又因为：
+	\[
+	\sin\psi_i(h)=\frac{h}{R_i},
+	\]
+	所以：
+	\begin{equation}
+		\sigma^0\left(\psi_i(h)\right)
+		=
+		A\left(\frac{h}{R_i}\right)^B
+	\end{equation}
+	
+	\section{距离单元照射面积 $A_{\mathrm{res}}$}
+	
+	令：
+	\begin{equation}
+		A_{\mathrm{res}}
+		=
+		W_{\mathrm{az}}\Delta x
+	\end{equation}
+	其中，$\Delta x$ 是距离门 $\Delta R$ 投影到水平水面上的长度，其值为：
+	\begin{equation}
+		\Delta x
+		=
+		\frac{\Delta R}{\cos\psi}
+	\end{equation}
+	
+	$W_{\mathrm{az}}$ 为方位向宽度，其值为：
+	\begin{equation}
+		W_{\mathrm{az}}
+		=
+		R\Delta\phi
+	\end{equation}
+	其中，$\Delta\phi$ 为天线方位向波束宽度，单位为弧度。
+	
+	因此：
+	\begin{equation}
+		A_{\mathrm{res}}(R,h)
+		=
+		\frac{
+			R\Delta R\Delta\phi
+		}{
+			\cos\psi(R,h)
+		},
+		\qquad
+		\cos\psi(R,h)
+		=
+		\sqrt{
+			1-\left(\frac{h}{R}\right)^2
+		}
+	\end{equation}
+	
+	\section{得到水面回波功率模型}
+	
+	将
+	\[
+	\sigma^0(\psi)=A\sin^B(\psi)
+	\]
+	和
+	\[
+	A_{\mathrm{res}}(R,h)
+	=
+	\frac{
+		R\Delta R\Delta\phi
+	}{
+		\cos\psi(R,h)
+	}
+	\]
+	代入
+	\[
+	P_r(R)
+	=
+	C_0
+	\frac{
+		G^2(\theta)\sigma^0(\psi)A_{\mathrm{res}}(R,h)
+	}{
+		R^4
+	},
+	\]
+	得：
+	\begin{equation}
+		P_{\mathrm{model}}(R;h,C,B)
+		=
+		C
+		\frac{
+			G^2\left(\psi(R,h)-\theta_0\right)
+			\sin^B\left(\psi(R,h)\right)
+		}{
+			R^3\cos\psi(R,h)
+		}
+	\end{equation}
+	其中，
+	\[
+	C=C_0A\Delta R\Delta\phi.
+	\]
+	
+	将
+	\[
+	\sin\psi(R,h)=\frac{h}{R},
+	\qquad
+	\cos\psi(R,h)
+	=
+	\sqrt{
+		1-\left(\frac{h}{R}\right)^2
+	},
+	\qquad
+	\psi(R,h)-\theta_0
+	=
+	\arcsin\left(\frac{h}{R}\right)-\theta_0
+	\]
+	代入，得：
+	\begin{equation}
+		P_{\mathrm{model}}(R;h,C,B)
+		=
+		C
+		\frac{
+			G^2\left[
+			\arcsin\left(\frac{h}{R}\right)-\theta_0
+			\right]
+			\left(\frac{h}{R}\right)^B
+		}{
+			R^3
+			\sqrt{
+				1-\left(\frac{h}{R}\right)^2
+			}
+		}
+	\end{equation}
+	
+	\section{离散化到每个距离单元}
+	
+	对于第 $i$ 个距离单元：
+	\begin{equation}
+		R=R_i
+	\end{equation}
+	
+	实测功率为：
+	\begin{equation}
+		P_i
+		=
+		P_{\mathrm{measured}}(R_i)
+	\end{equation}
+	
+	理论模型为：
+	\begin{equation}
+		P_{\mathrm{model},i}(h,C,B)
+		=
+		Cq_i(h,B)
+	\end{equation}
+	其中：
+	\begin{equation}
+		q_i(h,B)
+		=
+		\frac{
+			G^2\left[
+			\arcsin\left(\frac{h}{R_i}\right)-\theta_0
+			\right]
+			\left(\frac{h}{R_i}\right)^B
+		}{
+			R_i^3
+			\sqrt{
+				1-\left(\frac{h}{R_i}\right)^2
+			}
+		}
+	\end{equation}
+	
+	将天线方向图的高斯模型代入，得：
+	\begin{equation}
+		q_i(h,B)
+		=
+		\frac{
+			\exp\left[
+			-\frac{
+				\left(
+				\arcsin\left(\frac{h}{R_i}\right)-\theta_0
+				\right)^2
+			}{
+				\sigma_\theta^2
+			}
+			\right]
+			\left(\frac{h}{R_i}\right)^B
+		}{
+			R_i^3
+			\sqrt{
+				1-\left(\frac{h}{R_i}\right)^2
+			}
+		}
+	\end{equation}
+	
+	\section{对数域模型}
+	
+	取对数得：
+	\begin{equation}
+		\ln P_i
+		=
+		\ln C+\ln q_i(h,B)
+	\end{equation}
+	
+	对于方向图：
+	\begin{equation}
+		\begin{aligned}
+			\ln q_i(h,B)
+			={}&
+			2\ln G\left[
+			\arcsin\left(\frac{h}{R_i}\right)-\theta_0
+			\right]
+			+B\ln\left(\frac{h}{R_i}\right)  \\
+			&-3\ln R_i
+			-\frac{1}{2}
+			\ln\left[
+			1-\left(\frac{h}{R_i}\right)^2
+			\right]
+		\end{aligned}
+	\end{equation}
+	
+	再令 $a=\ln C$，将高斯方向图代入，得：
+	\begin{equation}
+		\begin{aligned}
+			\ln P_i
+			={}&
+			a
+			-\frac{
+				\left[
+				\arcsin\left(\frac{h}{R_i}\right)-\theta_0
+				\right]^2
+			}{
+				\sigma_\theta^2
+			}
+			+B\ln\left(\frac{h}{R_i}\right)  \\
+			&-3\ln R_i
+			-\frac{1}{2}
+			\ln\left[
+			1-\left(\frac{h}{R_i}\right)^2
+			\right]
+		\end{aligned}
+	\end{equation}
+	
+	\section{高度估计形式}
+	
+	最终的观测模型可以写成：
+	\begin{equation}
+		p_i
+		=
+		Cq_i(h,B)+e_i
+	\end{equation}
+	其中，$e_i$ 是噪声、杂波、散斑、多径等误差项。
+	
+	线性域最小二乘：
+	\begin{equation}
+		\hat h
+		=
+		\arg\min_h
+		\sum_i
+		w_i
+		\left[
+		p_i-\hat C(h)q_i(h)
+		\right]^2
+	\end{equation}
+	其中，$w_i$ 是第 $i$ 个距离单元的权重。一般来说，
+	$w_i\approx 1/\operatorname{Var}(\varepsilon_i)$，也可直接取 $w_i=1$。
+	$\varepsilon_i$ 为误差：
+	\begin{equation}
+		\varepsilon_i
+		=
+		p_i-P_{\mathrm{model},i}
+	\end{equation}
+	
+	对于给定 $h$：
+	\begin{equation}
+		\hat C(h)
+		=
+		\frac{
+			\sum_i w_i q_i(h)p_i
+		}{
+			\sum_i w_i q_i^2(h)
+		}
+	\end{equation}
+	
+	对数域最小二乘：
+	\begin{equation}
+		\hat h
+		=
+		\arg\min_h
+		\sum_i
+		w_i
+		\left[
+		\ln p_i-\hat a(h)-\ln q_i(h)
+		\right]^2
+	\end{equation}
+	其中：
+	\begin{equation}
+		\hat a(h)
+		=
+		\frac{
+			\sum_i w_i
+			\left[
+			\ln p_i-\ln q_i(h)
+			\right]
+		}{
+			\sum_i w_i
+		}
+	\end{equation}
+	
+	最终：
+	\begin{equation}
+		\hat C
+		=
+		\exp\left[
+		\hat a(\hat h)
+		\right]
+	\end{equation}
+	
+	\section{求解过程}
+	
+	首先，对雷达原始数据经过距离维 FFT，即快时间 FFT，和多普勒维 FFT，即慢时间 FFT 后，
+	得到距离--多普勒谱。对于每一个距离门 $r_i$，对应的斜距为 $R_i$，
+	提取其多普勒谱中非零多普勒通道的能量，或对其求和，
+	得到该距离门对应的流动水面回波强度 $P_{\mathrm{meas}}(R_i)$。
+	最终，得到一组实测数据点：
+	\begin{equation}
+		\left(
+		R_i,
+		P_{\mathrm{meas}}(R_i)
+		\right),
+		\qquad
+		i=1,2,\cdots,N
+	\end{equation}
+	其中，$R_i$ 是已知的，由 FMCW 测距原理确定；
+	$P_{\mathrm{meas}}(R_i)$ 是观测值。
+	俯仰角，即雷达波束指向与水平面的夹角 $\theta_0$，也是已知的。
+	
+	\subsection*{（1）扣除噪声底}
+	
+	\begin{equation}
+		p_i
+		=
+		P_i^{\mathrm{meas}}-P_{\mathrm{noise}}
+	\end{equation}
+	
+	\subsection*{（2）选择有效距离单元}
+	
+	选择有效距离单元集合 $\mathcal I$。有效距离单元需满足：
+	位于水面区域，位于主瓣附近，无船只、岸线、桥墩等强散射体，
+	信噪比较高，并且满足 $R_i>h_{\max}$。
+	
+	\subsection*{（3）设置搜索范围}
+	
+	高度满足 $0<h<\min_{i\in\mathcal I}R_i$。
+	实际中可以使用先验信息，即 $h_{\min}\le h\le h_{\max}$。
+	
+	\subsection*{（4）对每个候选 $h$ 计算模型}
+	
+	计算：
+	\begin{equation}
+		\begin{aligned}
+			\psi_i(h)
+			&=
+			\arcsin\left(\frac{h}{R_i}\right),\\
+			\delta_i(h)
+			&=
+			\psi_i(h)-\theta_0
+		\end{aligned}
+	\end{equation}
+	
+	进一步计算：
+	\begin{equation}
+		q_i(h,B)
+		=
+		\frac{
+			\exp\left[
+			-\frac{\delta_i^2(h)}{\sigma_\theta^2}
+			\right]
+			\left(\frac{h}{R_i}\right)^B
+		}{
+			R_i^3
+			\sqrt{
+				1-\left(\frac{h}{R_i}\right)^2
+			}
+		}
+	\end{equation}
+	
+	\subsection*{（5）对当前 $(h,B)$ 估计 $\hat a(h,B)$}
+	
+	\begin{equation}
+		\hat a(h,B)
+		=
+		\frac{
+			\sum_{i\in\mathcal I}
+			w_i
+			\left[
+			\ln p_i-\ln q_i(h,B)
+			\right]
+		}{
+			\sum_{i\in\mathcal I}w_i
+		}
+	\end{equation}
+	
+	对于每一组候选 $(h,B)$，都可以自动得到最优幅度系数。
+	
+	\subsection*{（6）计算残差}
+	
+	目标函数为：
+	\begin{equation}
+		J(h,B)
+		=
+		\sum_{i\in\mathcal I}
+		w_i
+		\left[
+		\ln p_i-\hat a(h,B)-\ln q_i(h,B)
+		\right]^2
+	\end{equation}
+	
+	\subsection*{（7）优化 $(h,B)$}
+	
+	最终估计为：
+	\begin{equation}
+		(\hat h,\hat B)
+		=
+		\arg\min_{h,B}J(h,B)
+	\end{equation}
+	
+	可以采用二维网格搜索或者先粗搜索再优化。
+	如果 $B$ 已知，则只对 $h$ 进行一维搜索。
+	
+	\subsection*{（8）最终得到 $B$ 和 $C$ 的拟合}
+	
+	\begin{equation}
+		\begin{aligned}
+			\hat B
+			&=
+			\hat B,\\
+			\hat C
+			&=
+			\exp\left[
+			\hat a(\hat h,\hat B)
+			\right]
+		\end{aligned}
+	\end{equation}
+	
+\end{document}
