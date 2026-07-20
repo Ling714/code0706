@@ -71,7 +71,15 @@ sample.beamGeom = readBeamGeometry(simParams, el_deg);
 sample.range_m = r_axis;
 sample.logPower = logPower;
 sample.powerRange = powerRange;
+sample.powerRangeRaw = powerDiag.powerRangeRaw;
+sample.powerRangeDenoised = powerDiag.powerRangeDenoised;
+sample.noiseFloor = powerDiag.noiseFloor;
+sample.noiseInfo = powerDiag.noiseInfo;
+sample.cfarInfo = powerDiag.cfarInfo;
+sample.cfarRangeMask = powerDiag.cfarRangeMask;
+sample.rangeDetectionCounts = powerDiag.rangeDetectionCounts;
 sample.validMask = validMask;
+sample.preprocessDiagnostics = powerDiag;
 sample.loadDiagnostics = struct('transposedRD', transposed, ...
     'heightFromParams', heightFromParams, 'heightFromName', heightFromName, ...
     'elFromParams', elFromParams, 'elFromName', elFromName, ...

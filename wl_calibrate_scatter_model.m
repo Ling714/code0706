@@ -51,19 +51,23 @@ for k = 2:numel(samples)
     end
 end
 
-rangeMask = isfinite(R) & R > max(heights) * (1 + 1e-9);
+theta0Ref = theta0;
+if useSimBeamGeometry
+    theta0Ref = wl_theta0_for_height(median(heights), beamGeom, theta0);
+end
+[fitRangeMask, rangeInfo] = wl_resolve_fit_range(R, [min(heights), max(heights)], theta0Ref, opts, samples(1));
+rangeMask = isfinite(R) & R > max(heights) * (1 + 1e-9) & fitRangeMask;
 for k = 1:numel(samples)
     rangeMask = rangeMask & samples(k).validMask;
-end
-if isfield(opts, 'rangeMinM') && ~isempty(opts.rangeMinM)
-    rangeMask = rangeMask & R >= opts.rangeMinM;
-end
-if isfield(opts, 'rangeMaxM') && ~isempty(opts.rangeMaxM)
-    rangeMask = rangeMask & R <= opts.rangeMaxM;
+    if strcmpi(getOption(opts, 'fitRangeMode', 'auto'), 'cfar') && isfield(samples(k), 'cfarRangeMask') && getOption(opts, 'cfarUseRangeMask', true)
+        rangeMask = rangeMask & samples(k).cfarRangeMask;
+    end
 end
 if nnz(rangeMask) < 3
     error('Too few valid range gates (%d) for calibration.', nnz(rangeMask));
 end
+rangeInfo.numRangeGates = nnz(rangeMask);
+rangeInfo.fitRange = [min(R(rangeMask)), max(R(rangeMask))];
 
 weights = makeWeights(samples, rangeMask, opts);
 bounds = getOption(opts, 'scatterExpBounds', [-8, 8]);
@@ -81,15 +85,28 @@ if numel(uniqueHeights) < 2
 elseif numel(uniqueHeights) < 3 && strcmpi(interpMethod, 'pchip')
     interpMethod = 'linear';
 end
+optsForLogC = opts;
+optsForLogC.logCInterpMethod = interpMethod;
+logCModel = wl_fit_logC_curve(uniqueHeights, uniqueLogC, [], optsForLogC);
+logCModel.allowExtrapolation = getOption(opts, 'allowLogCExtrapolation', false);
+
+warnings = wl_make_boundary_warnings('scatterExp', scatterExp, bounds, opts);
+if isfield(logCModel, 'warning') && ~isempty(logCModel.warning)
+    warnings(end+1) = {logCModel.warning};
+end
+if isfield(rangeInfo, 'fallbackUsed') && rangeInfo.fallbackUsed
+    warnings(end+1) = {sprintf('拟合距离范围发生回退: %s', rangeInfo.fallbackReason)};
+end
 
 calib = struct();
-calib.version = '1.0';
+calib.version = '2.0';
 calib.createdAt = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
 calib.scatterExp = scatterExp;
 calib.scatterExpBounds = bounds;
 calib.heights_m = uniqueHeights(:).';
 calib.logC = uniqueLogC(:).';
 calib.logCInterpMethod = interpMethod;
+calib.logCModel = logCModel;
 calib.allowLogCExtrapolation = getOption(opts, 'allowLogCExtrapolation', false);
 calib.theta0_deg = commonElDeg;
 calib.theta0_rad = theta0;
@@ -99,6 +116,8 @@ calib.sigmaTheta_deg = sigmaThetaDeg;
 calib.sigmaTheta_rad = sigmaTheta;
 calib.range_m = R;
 calib.rangeGateMask = rangeMask;
+calib.fitRange = rangeInfo.fitRange;
+calib.rangeInfo = rangeInfo;
 calib.weights = weights;
 calib.weightMode = getOption(opts, 'weightMode', 'uniform');
 calib.objectiveValue = objectiveValue;
@@ -109,9 +128,11 @@ calib.sourceEl_deg = elDeg;
 calib.sampleLogC = logCAll;
 calib.sampleObjective = sampleJ;
 calib.sampleResidualRms = residualRms;
+calib.warnings = warnings;
 calib.fitDiagnostics = struct('duplicateInfo', duplicateInfo, ...
     'numRangeGatesUsed', nnz(rangeMask), 'rangeMinUsed', min(R(rangeMask)), ...
-    'rangeMaxUsed', max(R(rangeMask)));
+    'rangeMaxUsed', max(R(rangeMask)), 'rangeInfo', rangeInfo, ...
+    'logCModel', logCModel);
 calib.options = opts;
 end
 
@@ -169,10 +190,19 @@ switch mode
     case 'power'
         p = zeros(size(rangeMask));
         for k = 1:numel(samples)
-            p = p + samples(k).powerRange;
+            if isfield(samples(k), 'powerRangeDenoised')
+                p = p + max(samples(k).powerRangeDenoised, 0);
+            else
+                p = p + samples(k).powerRange;
+            end
         end
         p = p / numel(samples);
-        p(~isfinite(p) | p <= 0) = min(p(isfinite(p) & p > 0));
+        positive = p(isfinite(p) & p > 0);
+        if isempty(positive)
+            p(:) = 1;
+        else
+            p(~isfinite(p) | p <= 0) = min(positive);
+        end
         weights = sqrt(p);
         weights = weights / mean(weights(rangeMask));
     otherwise

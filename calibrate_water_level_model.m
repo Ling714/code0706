@@ -8,6 +8,24 @@ clear; clc;
 
 opts = wl_common_options();
 
+%% 开启CFAR,不开启则这部分注释掉
+% % 开启CFAR辅助拟合距离门
+% opts.enableCfar = true;
+% opts.fitRangeMode = 'cfar';
+% opts.cfarFallbackToAutoRange = true;
+% 
+% % CFAR不要一开始设得太严格
+% opts.cfarMinDetectionsPerRange = 1;
+% opts.cfarCountThresholdFraction = 0.05;
+% opts.cfarMinContiguousBins = 1;
+
+%如果你大概知道水面回波在哪个距离范围,可以设置
+% opts.enableCfar = true;
+% opts.fitRangeMode = 'cfar';
+% opts.minFitRange = 50;
+% opts.maxFitRange = 150;
+% opts.cfarFallbackToAutoRange = true;
+%%
 [files, pathName] = uigetfile('*.mat', '选择相同俯仰角的多个回波 MAT 文件', '数据', 'MultiSelect', 'on');
 if isequal(files, 0)
     disp('用户取消文件选择。');
@@ -38,8 +56,17 @@ fprintf('\n===== 定标结果 =====\n');
 fprintf('共同 scatterExp(模型 B) = %.8g\n', calib.scatterExp);
 fprintf('俯仰角 theta0 = %.4f deg\n', calib.theta0_deg);
 fprintf('sigmaTheta = %.4f deg\n', calib.sigmaTheta_deg);
+fprintf('拟合模式 = %s, 距离范围 = %.3f ~ %.3f m\n', ...
+    calib.rangeInfo.mode, calib.fitRange(1), calib.fitRange(2));
+fprintf('logC(h) 模型 = %s\n', calib.logCModel.type);
 fprintf('有效距离门数量 = %d, 范围 %.3f ~ %.3f m\n', ...
     calib.fitDiagnostics.numRangeGatesUsed, calib.fitDiagnostics.rangeMinUsed, calib.fitDiagnostics.rangeMaxUsed);
+if ~isempty(calib.warnings)
+    fprintf('\n警告/提示:\n');
+    for iWarn = 1:numel(calib.warnings)
+        fprintf('- %s\n', calib.warnings{iWarn});
+    end
+end
 
 T = table(calib.sourceFileNames(:), calib.sourceHeights_m(:), calib.sampleLogC(:), ...
     calib.sampleResidualRms(:), calib.sampleObjective(:), ...
@@ -47,18 +74,29 @@ T = table(calib.sourceFileNames(:), calib.sourceHeights_m(:), calib.sampleLogC(:
 disp(T);
 
 if opts.plotDiagnostics
-    figure('Name', 'h-log(C) calibration');
-    plot(calib.sourceHeights_m, calib.sampleLogC, 'ko', 'MarkerFaceColor', 'k');
+    figure('Name', '定标结果：h-log(C)曲线');
     hold on;
     hFine = linspace(min(calib.heights_m), max(calib.heights_m), 300);
-    logCFine = interp1(calib.heights_m, calib.logC, hFine, calib.logCInterpMethod);
-    plot(calib.heights_m, calib.logC, 'bo', 'MarkerFaceColor', 'b');
-    plot(hFine, logCFine, 'r-', 'LineWidth', 1.5);
+    logCFine = arrayfun(@(h) wl_eval_logC_curve(h, calib.logCModel, opts), hFine);
+
+    hasDuplicateHeights = numel(calib.sourceHeights_m) ~= numel(calib.heights_m);
+    plot(calib.heights_m, calib.logC, 'bo', ...
+        'MarkerSize', 8, 'LineWidth', 1.3, 'DisplayName', '同一高度合并后的 logC');
+    plot(calib.sourceHeights_m, calib.sampleLogC, 'ko', ...
+        'MarkerFaceColor', 'k', 'MarkerSize', 4, 'DisplayName', '每个输入文件单独估计的 logC');
+    plot(hFine, logCFine, 'r-', 'LineWidth', 1.5, 'DisplayName', '最终用于估计的 logC(h) 曲线');
     grid on;
-    xlabel('h / m');
+    xlabel('高度 h / m');
     ylabel('log(C)');
-    title(sprintf('h-log(C), scatterExp = %.4g', calib.scatterExp));
-    legend('每个文件估计 logC', '去重/平均后 logC', '插值曲线', 'Location', 'best');
+    title(sprintf('定标得到的 h-log(C) 曲线，scatterExp = %.4g', calib.scatterExp));
+    if hasDuplicateHeights
+        subtitleText = '黑点为每个文件的 logC；蓝圈为相同高度样本合并/平均后的 logC';
+    else
+        subtitleText = '当前输入高度没有重复：黑点和蓝圈代表同一批高度点，位置会完全重合';
+    end
+    text(0.02, 0.98, subtitleText, 'Units', 'normalized', ...
+        'VerticalAlignment', 'top', 'BackgroundColor', 'w', 'EdgeColor', [0.8 0.8 0.8]);
+    legend('Location', 'best');
 end
 
 stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));

@@ -6,14 +6,16 @@
 
 clear; clc;
 
-[calibFile, calibPath] = uigetfile('*.mat', '选择定标参数 MAT 文件');
+[calibFile, calibPath] = uigetfile('water_level_calib_*.mat', '先选择定标结果 MAT 文件 water_level_calib_*.mat');
 if isequal(calibFile, 0)
     disp('用户取消定标参数选择。');
     return;
 end
-calibMat = load(fullfile(calibPath, calibFile), 'calib');
+calibFullPath = fullfile(calibPath, calibFile);
+calibMat = load(calibFullPath, 'calib');
 if ~isfield(calibMat, 'calib')
-    error('所选 MAT 文件中没有 calib 结构体。');
+    error(['所选 MAT 文件中没有 calib 结构体。请先运行 calibrate_water_level_model.m 生成 ', ...
+        'water_level_calib_*.mat；这里不能直接选择 俯仰*_高度*m.mat 原始回波文件。\n当前选择: %s'], calibFullPath);
 end
 calib = calibMat.calib;
 
@@ -23,6 +25,11 @@ else
     opts = wl_common_options();
 end
 
+%% 开启CFAR,不开启则这部分注释掉
+opts.enableCfar = true;
+opts.fitRangeMode = 'cfar';
+opts.cfarFallbackToAutoRange = true;
+%%
 [echoFile, echoPath] = uigetfile('*.mat', '选择待估计高度的回波 MAT 文件', '数据');
 if isequal(echoFile, 0)
     disp('用户取消回波文件选择。');
@@ -39,30 +46,23 @@ fprintf('使用 scatterExp = %.8g\n', result.scatterExp);
 fprintf('logC(h) = %.8g\n', result.logC_at_height);
 fprintf('目标函数 J = %.8g\n', result.objectiveValue);
 fprintf('残差 RMS = %.8g\n', result.residualRms);
+fprintf('拟合距离范围 = %.3f ~ %.3f m, 有效距离门 = %d\n', ...
+    result.fitRange(1), result.fitRange(2), result.diagnostics.numRangeGatesUsed);
+if isfield(sample, 'noiseFloor')
+    fprintf('噪声底 = %.8g (%s)\n', sample.noiseFloor, sample.noiseInfo.mode);
+end
+if ~isempty(result.warnings)
+    fprintf('\n警告/提示:\n');
+    for iWarn = 1:numel(result.warnings)
+        fprintf('- %s\n', result.warnings{iWarn});
+    end
+end
 if isfinite(sample.height_m)
     fprintf('文件中已知高度 = %.6f m, 误差 = %.6f m\n', sample.height_m, result.height_m - sample.height_m);
 end
 
 if opts.plotDiagnostics
-    figure('Name', 'Height objective J(h)');
-    plot(result.diagnostics.hGrid, result.diagnostics.JGrid, 'b-', 'LineWidth', 1.2);
-    hold on;
-    plot(result.height_m, result.objectiveValue, 'ro', 'MarkerFaceColor', 'r');
-    grid on;
-    xlabel('h / m');
-    ylabel('J(h)');
-    title(sprintf('高度搜索目标函数, h = %.4f m', result.height_m));
-
-    mask = result.diagnostics.rangeGateMask;
-    figure('Name', 'Observed vs model log power');
-    plot(sample.range_m(mask), sample.logPower(mask), 'k.', 'DisplayName', '观测 log power');
-    hold on;
-    plot(sample.range_m(mask), result.predLogPower(mask), 'r-', 'LineWidth', 1.2, 'DisplayName', '模型 log power');
-    grid on;
-    xlabel('R / m');
-    ylabel('log power');
-    title(sprintf('观测与模型对比, h = %.4f m', result.height_m));
-    legend('Location', 'best');
+    wl_plot_water_level_diagnostics(sample, calib, result, opts);
 end
 
 stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
