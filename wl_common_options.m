@@ -29,8 +29,9 @@ opts.subtractNoiseBeforeLog = true;    % Fit log(max(P_range - noiseFloor, power
 opts.minPowerAboveNoiseRatio = 0.02;   % Valid gate threshold relative to noise floor
 
 % Fit-range / CFAR settings
-opts.fitRangeMode = 'auto';            % auto, manual, or cfar
-opts.autoFitRangeScale = [0.6, 1.4];   % Scale around h/sin(theta0Ref)
+opts.fitRangeMode = 'auto';            % auto, waterline, manual, or cfar
+opts.autoFitRangeScale = [0.6, 1.4];   % auto: scale around h/sin(theta0Ref)
+opts.autoFitRangePaddingM = 3;          % waterline: h/sin(theta0Ref) +/- this padding
 opts.minFitRange = [];
 opts.maxFitRange = [];
 opts.minValidRangeGates = 3;
