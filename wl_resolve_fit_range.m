@@ -17,14 +17,16 @@ end
 
 mode = lower(getOption(opts, 'fitRangeMode', 'auto'));
 rangeInfo = struct('mode', mode, 'requestedMode', mode, 'fitRange', [NaN, NaN], ...
-    'manualRange', [NaN, NaN], 'autoRange', [NaN, NaN], 'cfarSuggestedRange', [NaN, NaN], ...
-    'usedCfar', false, 'fallbackUsed', false, 'fallbackReason', '', ...
-    'mainRangeForHRange', [NaN, NaN]);
+    'manualRange', [NaN, NaN], 'autoRange', [NaN, NaN], 'waterlineRange', [NaN, NaN], ...
+    'cfarSuggestedRange', [NaN, NaN], 'usedCfar', false, 'fallbackUsed', false, ...
+    'fallbackReason', '', 'mainRangeForHRange', [NaN, NaN]);
 
 manualRange = getManualRange(opts, R);
 rangeInfo.manualRange = manualRange;
 autoRange = getAutoRange(R, hRange, theta0Ref, opts);
 rangeInfo.autoRange = autoRange;
+waterlineRange = getWaterlineRange(R, hRange, theta0Ref, opts);
+rangeInfo.waterlineRange = waterlineRange;
 rangeInfo.mainRangeForHRange = hRangeToSlantRange(hRange, theta0Ref);
 
 switch mode
@@ -34,6 +36,9 @@ switch mode
     case 'auto'
         fitRange = autoRange;
         rangeInfo.mode = 'auto';
+    case 'waterline'
+        fitRange = waterlineRange;
+        rangeInfo.mode = 'waterline';
     case 'cfar'
         priorRange = autoRange;
         if any(isfinite(manualRange)) && (hasOption(opts, 'minFitRange') || hasOption(opts, 'maxFitRange') || ...
@@ -113,6 +118,31 @@ autoRange(1) = max(autoRange(1), max(hRange) * (1 + 1e-9));
 autoRange(2) = min(autoRange(2), max(R(isfinite(R))));
 if ~(autoRange(2) > autoRange(1))
     autoRange = [max(hRange) * (1 + 1e-9), max(R(isfinite(R)))];
+end
+end
+
+function waterlineRange = getWaterlineRange(R, hRange, theta0Ref, opts)
+if ~isfinite(theta0Ref) || theta0Ref <= 0
+    theta0Ref = asin(min(max(mean(hRange) / max(R(isfinite(R))), eps), 1 - eps));
+end
+padding = getOption(opts, 'autoFitRangePaddingM', 3);
+if isscalar(padding)
+    padding = [padding, padding];
+else
+    padding = double(padding(:)).';
+    if numel(padding) < 2
+        padding = [padding(1), padding(1)];
+    else
+        padding = padding(1:2);
+    end
+end
+padding(~isfinite(padding) | padding < 0) = 0;
+mainRange = hRangeToSlantRange(hRange, theta0Ref);
+waterlineRange = [mainRange(1) - padding(1), mainRange(2) + padding(2)];
+waterlineRange(1) = max(waterlineRange(1), max(hRange) * (1 + 1e-9));
+waterlineRange(2) = min(waterlineRange(2), max(R(isfinite(R))));
+if ~(waterlineRange(2) > waterlineRange(1))
+    waterlineRange = getAutoRange(R, hRange, theta0Ref, opts);
 end
 end
 

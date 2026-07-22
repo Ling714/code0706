@@ -1,12 +1,13 @@
 %CALIBRATE_WATER_LEVEL_MODEL Calibrate scatterExp and h-log(C) curve.
 %
-% Select several MAT echo files with the same elevation angle. Their known
-% heights are read from params.radar_pos(3) or from filenames like
-% 俯仰5_高度7m.mat.
+% Select several side-scan BIN echo files with the same fixed pitch angle.
+% Known heights and fixed pitch angles are read from filenames like
+% 5m_10.3_1.bin, using the raw-data reading flow in jiebaoltk05.m.
 
 clear; clc;
 
 opts = wl_common_options();
+opts.useSimBeamGeometry = false; % 新侧扫数据俯仰角为固定角度，不再叠加“雷达到目标中心连线”的下压角
 
 %% 开启CFAR,不开启则这部分注释掉
 % % 开启CFAR辅助拟合距离门
@@ -26,7 +27,8 @@ opts = wl_common_options();
 % opts.maxFitRange = 150;
 % opts.cfarFallbackToAutoRange = true;
 %%
-[files, pathName] = uigetfile('*.mat', '选择相同俯仰角的多个回波 MAT 文件', '数据', 'MultiSelect', 'on');
+[files, pathName] = uigetfile({'*.bin;*.mat', '回波数据文件 (*.bin, *.mat)'; '*.*', '所有文件 (*.*)'}, ...
+    '选择相同固定俯仰角的多个侧扫回波文件', 'E:\镭通\侧扫水位数据', 'MultiSelect', 'on');
 if isequal(files, 0)
     disp('用户取消文件选择。');
     return;
@@ -41,7 +43,7 @@ end
 samples = [];
 for k = 1:numel(files)
     fullFile = fullfile(pathName, files{k});
-    sampleK = wl_load_echo_mat(fullFile, opts);
+    sampleK = wl_load_side_scan_file(fullFile, opts);
     if k == 1
         samples = sampleK;
     else
