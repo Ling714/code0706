@@ -1,45 +1,18 @@
 %LEAVE_ONE_OUT_WATER_LEVEL_VALIDATION Leave-one-out height validation.
 %
-% Select n side-scan echo files with the same fixed pitch angle. For each
-% file k, this script calibrates scatterExp and h-log(C) using the other
-% n-1 files, then estimates the height of file k. Raw BIN files are read
-% using the same processing flow as jiebaoltk05.m.
+% Select n echo MAT files with the same elevation angle. For each file k,
+% this script calibrates scatterExp and h-log(C) using the other n-1 files,
+% then estimates the height of file k.
 
-clear; clc;close all;
+clear; clc;
 
 %% 不开启CFAR
 opts = wl_common_options();
-opts.useSimBeamGeometry = false; % 新侧扫数据俯仰角为固定角度，不再叠加“雷达到目标中心连线”的下压角
-
-% ===== 边界贴边排查设置 =====
-% 10.3 deg 固定俯仰角下，5.0~5.2 m 水位对应水面斜距约 28.0~29.1 m。
-% 先手动只拟合水面主回波附近，避免过宽距离门被背景/杂波主导。
-opts.fitRangeMode = 'manual';
-opts.minFitRange = 26;
-opts.maxFitRange = 32;
-
-% 水面回波可能集中在近零多普勒；排查阶段先不排除近零速度。
-opts.minAbsVelocity = 0;
-
-% 原来 scatterExp 贴到上限 8；排查阶段先放宽，观察是否继续贴边。
-% opts.scatterExpBounds = [-20, 20];
-
-% 打开 J(h,B) 诊断网格，确认目标函数是否单调偏向低水位/边界。
-opts.enableObjectiveGridDiagnostics = true;
-
-% 留一有 9 折时详细图较多；默认只画前 3 折的单文件诊断图。
-plotDetailedFoldDiagnostics = true;
-maxDetailedFoldDiagnostics = 3;
+opts.enableObjectiveGridDiagnostics = false; % 留一批处理默认关闭每折 J(h,B) 诊断网格，避免过慢
 
 % %% 开启CFAR,不开启则这部分注释掉
 % opts = wl_common_options();
-% opts.useSimBeamGeometry = false; % 新侧扫数据俯仰角为固定角度，不再叠加“雷达到目标中心连线”的下压角
-% opts.fitRangeMode = 'manual';
-% opts.minFitRange = 26;
-% opts.maxFitRange = 32;
-% opts.minAbsVelocity = 0;
-% opts.scatterExpBounds = [-20, 20];
-%
+% 
 % % 留一批处理默认关闭每折 J(h,B) 诊断网格，避免过慢
 % opts.enableObjectiveGridDiagnostics = false;
 % 
@@ -54,8 +27,7 @@ maxDetailedFoldDiagnostics = 3;
 % opts.cfarMinContiguousBins = 1;
 %%
 
-[files, pathName] = uigetfile({'*.bin;*.mat', '回波数据文件 (*.bin, *.mat)'; '*.*', '所有文件 (*.*)'}, ...
-    '选择相同固定俯仰角的多个侧扫回波文件用于留一验证', 'E:\镭通\侧扫水位数据', 'MultiSelect', 'on');
+[files, pathName] = uigetfile('*.mat', '选择相同俯仰角的多个回波 MAT 文件用于留一验证', '数据', 'MultiSelect', 'on');
 if isequal(files, 0)
     disp('用户取消文件选择。');
     return;
@@ -70,7 +42,7 @@ end
 samples = [];
 for k = 1:numel(files)
     fullFile = fullfile(pathName, files{k});
-    sampleK = wl_load_side_scan_file(fullFile, opts);
+    sampleK = wl_load_echo_mat(fullFile, opts);
     if k == 1
         samples = sampleK;
     else
@@ -121,11 +93,6 @@ for k = 1:n
 
     fprintf('真实 h = %.6f m, 估计 h = %.6f m, 误差 = %.6f m, scatterExp = %.6g, 有效门 = %d\n', ...
         trueH(k), estH(k), errH(k), scatterExpEach(k), numGatesEach(k));
-
-    if plotDetailedFoldDiagnostics && k <= maxDetailedFoldDiagnostics
-        wl_plot_water_level_diagnostics(testSample, calibK, resultK, opts);
-    end
-
     if ~isempty(warningsEach{k})
         for iWarn = 1:numel(warningsEach{k})
             fprintf('  - %s\n', warningsEach{k}{iWarn});
@@ -240,9 +207,7 @@ if opts.plotDiagnostics
         title('每折定标得到的 scatterExp');
 
         subplot(2, 1, 2);
-        bar(1:numel(truePlot), gatesPlot);
-        xticks(1:numel(truePlot));
-        xticklabels(compose('%.3g', truePlot));
+        bar(truePlot, gatesPlot);
         grid on;
         xlabel('真实高度 / m');
         ylabel('有效距离门数量');
